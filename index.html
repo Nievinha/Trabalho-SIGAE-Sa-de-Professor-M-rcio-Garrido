@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIGAE Saúde</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+
+<div id="auth" hidden>
+ <section class="hero">
+  <div class="brand"><span class="logo"></span><div>SIGAE Saúde<small>GESTÃO DE ATENDIMENTO</small></div></div>
+  <h1>Cada paciente na ordem certa.</h1>
+  <p>Triagem, fila de espera e distribuição de consultas entre os médicos clínicos.</p>
+  <ul class="legend">
+   <li><span class="risk r1"><b>1</b>Emergência</span></li>
+   <li><span class="risk r2"><b>2</b>Muito urgente</span></li>
+   <li><span class="risk r3"><b>3</b>Urgente</span></li>
+   <li><span class="risk r4"><b>4</b>Pouco urgente</span></li>
+   <li><span class="risk r5"><b>5</b>Não urgente</span></li>
+  </ul>
+ </section>
+ <section class="box" id="ab"></section>
+</div>
+
+<div id="app" hidden>
+ <aside id="sb">
+  <div class="brand"><span class="logo"></span><div>SIGAE Saúde<small>GESTÃO DE ATENDIMENTO</small></div></div>
+  <div class="lbl">MENU PRINCIPAL</div>
+  <nav id="nav" aria-label="Menu principal"></nav>
+ </aside>
+ <div id="scrim" onclick="document.body.classList.remove('open')"></div>
+ <div class="wrap">
+  <header class="top">
+   <button id="mb" aria-label="Abrir menu" onclick="document.body.classList.add('open')">Menu</button>
+   <div class="unit"><b>Unidade de Atenção Imediata</b><span>Painel de acompanhamento de pacientes</span></div>
+   <div id="me"></div>
+  </header>
+  <main id="m"></main>
+ </div>
+</div>
+
+<div id="t" role="status"></div>
+<script src="sigae.js"></script>
+<script src="auth.js"></script>
+<script src="app.js"></script>
+<script src="monitor-bridge.js"></script>
+</body></html>

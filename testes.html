@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIGAE Testes</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.mh{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 20px;background:var(--side);color:#fff}
+.mh a{color:#fff;font-weight:600;font-size:13.5px}.mh .sp{margin-left:auto;display:flex;gap:18px}
+.wrap2{max-width:1100px;margin:0 auto;padding:24px 20px 44px}
+.sum{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.sum b{font-size:22px}
+td.r{white-space:normal}.mark{font-weight:800;width:32px}
+</style></head><body>
+<header class="mh"><div class="brand"><span class="logo"></span>SIGAE Testes</div>
+ <span class="sp"><a href="index.html">Sistema</a><a href="monitor.html">Monitor</a></span></header>
+<div class="wrap2">
+ <div class="ph"><div><h1>Testes executáveis</h1><p>Roda no navegador os testes da lógica (<code>runTests()</code> em <code>sigae.js</code>): ordem de chamada, desempates, carga, consistência e casos adversos.</p></div>
+  <div class="f"><button class="p" id="go" onclick="rodar()">Executar novamente</button></div></div>
+ <div class="card"><div class="sum" id="sum"></div></div>
+ <div class="card"><div class="w"><table><tr><th></th><th>Teste</th><th>Detalhe</th></tr><tbody id="res"></tbody></table></div></div>
+</div>
+<script src="sigae.js"></script>
+<script>
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function rodar(){
+ const b=document.getElementById('go'),sum=document.getElementById('sum'),res=document.getElementById('res');
+ b.disabled=true;sum.innerHTML='<span class="mut">Executando…</span>';res.innerHTML='';
+ setTimeout(()=>{ // deixa o navegador desenhar "Executando…" antes dos testes pesados
+  let r,t0=performance.now();
+  try{r=runTests()}catch(e){r=[['Erro ao executar os testes',false,e.message]]}
+  const ms=Math.round(performance.now()-t0),ok=r.filter(x=>x[1]).length;
+  sum.innerHTML=`<b class="${ok===r.length?'ok':'er'}">${ok} de ${r.length} testes passaram</b><span class="mut">Executado em ${ms} ms · ${new Date().toLocaleString('pt-BR')}</span>`;
+  res.innerHTML=r.map(([n,p,x])=>`<tr><td class="mark ${p?'ok':'er'}">${p?'✓':'✗'}</td><td class="r">${esc(n)}</td><td class="r mut">${esc(x||'')}</td></tr>`).join('');
+  b.disabled=false},30)}
+rodar();
+</script></body></html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIGAE Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.mh{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 20px;background:var(--side);color:#fff}.mh button{margin-left:auto;background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--r2);margin-right:7px}.dot.g{background:var(--r4)}
+.mg{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:16px 20px;align-items:start}
+#ml{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+#ml ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:13px}#ml li{display:flex;gap:8px}
+#ml time{color:var(--mut);font-variant-numeric:tabular-nums;flex:none}#ml li.rot{color:var(--mut);padding-left:12px;border-left:2px solid var(--bd)}#ml li.er{color:var(--er)}
+.card h3{margin-bottom:2px}.card>p.mut{margin:0 0 10px}
+.facts{display:flex;flex-wrap:wrap;gap:18px;margin:0 0 12px}.facts b{font-size:18px}
+.tree{overflow:auto;border:1px solid var(--bd);border-radius:10px;padding:8px;background:var(--bg)}.tree svg{display:block;margin:0 auto}
+.tree line{stroke:var(--mut);stroke-width:1.5}.tree circle{stroke:transparent;stroke-width:3}.tree g[onclick]{cursor:pointer}
+.tree text{font:600 12px "Public Sans",system-ui,sans-serif;text-anchor:middle;fill:#fff;pointer-events:none}.tree .sub{font-size:10.5px;font-weight:500;fill:var(--mut)}
+.nr circle{fill:#c62828}.nb circle{fill:#23272e;stroke:var(--mut)}.na circle{fill:#2468a8}.dk text:not(.sub){fill:#1d232b}
+.tree .sel circle{stroke:var(--fg)}.tree .nw circle{animation:pulse 1.4s ease-out}
+@keyframes pulse{from{stroke:var(--r2);stroke-width:10}to{stroke-width:3}}@keyframes flash{from{background:var(--r2)}}
+.arr{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}.arr span{border:1px solid var(--bd);border-radius:6px;padding:1px 8px;font-size:12.5px}
+.hash{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.bkt{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border:1px solid var(--bd);border-radius:8px;padding:4px 8px;min-height:38px}
+.bkt>span{color:var(--mut);font-size:12px;width:20px}.bkt i{color:var(--mut);font-size:12px}
+.chip{border:1px solid var(--bd);border-radius:6px;padding:1px 8px;font-size:12.5px}.chip.sel{background:var(--ac);color:var(--on);border-color:var(--ac)}.chip.nw{animation:flash 1.4s}
+@media(max-width:900px){.mg{grid-template-columns:1fr}#ml{position:static;max-height:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<header class="mh"><div class="brand"><span class="logo"></span>SIGAE Monitor</div><span id="conn"></span><button id="pz" onclick="pause()">Pausar</button></header>
+<div class="mg"><main id="mm"></main><aside id="ml"></aside></div>
+<script>
+const CH='sigae.monitor',$=id=>document.getElementById(id);
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fd=ms=>ms?new Date(ms).toLocaleString('pt-BR'):'—',hm=ms=>new Date(ms).toLocaleTimeString('pt-BR');
+const RL={1:'Emergência',2:'Muito urgente',3:'Urgente',4:'Pouco urgente',5:'Não urgente'};
+const SC={Aguardando:'wait','Em atendimento':'busy','Concluído':'done',Cancelado:'off','Disponível':'free','Indisponível':'off'};
+const rb=r=>`<span class="risk r${r}"><b>${r}</b>${RL[r]}</span>`,sp=s=>`<span class="st s-${SC[s]}">${s}</span>`;
+const M={byId:['Pacientes por ID','Tabela Hash','[id]'],byArr:['Pacientes por chegada','Árvore AVL','[chegada, id]'],queue:['Fila de espera','Heap binário','[risco, chegada, id]'],
+ docs:['Médicos por ID','Árvore Rubro-Negra','[id]'],avail:['Médicos disponíveis','Árvore Rubro-Negra','[concluídas, última atribuição, id]']};
+const KD={byId:'P',byArr:'P',queue:'P',docs:'D',avail:'D'};
+let snap=null,raw=null,paused=false,sel=null,prev={};
+
+function lay(root){const out=[];let i=0;const f=(n,d,p)=>{if(!n)return;const o={n,y:d,p};f(n.l,d+1,o);o.x=i++;out.push(o);f(n.r,d+1,o)};f(root,0,null);return out}
+function heapTree(a,i=0){if(i>=a.length)return null;const o=a[i];return{id:o.id,sub:'risco '+o.risk,tip:o.tip,fill:`var(--r${o.risk})`,dk:o.risk==3,l:heapTree(a,2*i+1),r:heapTree(a,2*i+2)}}
+function svg(root,k,sid){
+ if(!root){prev[k]=new Set();return'<p class="mut">Estrutura vazia.</p>'}
+ const L=lay(root);if(L.length>200)return`<p class="mut">Itens demais para desenhar (${L.length}).</p>`;
+ const old=prev[k];prev[k]=new Set(L.map(o=>o.n.id));
+ const W=L.length*46+27,H=(Math.max(...L.map(o=>o.y))+1)*64+14,X=o=>o.x*46+27,Y=o=>o.y*64+26;
+ const lines=L.filter(o=>o.p).map(o=>`<line x1="${X(o.p)}" y1="${Y(o.p)}" x2="${X(o)}" y2="${Y(o)}"/>`).join('');
+ const nodes=L.map(o=>{const n=o.n,cls=n.fill?'':n.c===undefined?'na':n.c?'nr':'nb';
+  return`<g class="${cls}${n.dk?' dk':''}${n.id===sid?' sel':''}${old&&!old.has(n.id)?' nw':''}" onclick="pick('${KD[k]}',${n.id})"><title>${esc(n.tip)}</title><circle cx="${X(o)}" cy="${Y(o)}" r="18"${n.fill?` style="fill:${n.fill}"`:''}/><text x="${X(o)}" y="${Y(o)+4}">${n.id}</text>${n.sub?`<text class="sub" x="${X(o)}" y="${Y(o)+32}">${n.sub}</text>`:''}</g>`}).join('');
+ return`<div class="tree"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${lines}${nodes}</svg></div>`}
+function hashV(h,sid){const old=prev.byId;prev.byId=new Set(h.b.flat());
+ return`<p class="mut">${h.b.length} baldes, fator de carga ${(h.n/h.b.length).toFixed(2)}</p><div class="hash">${h.b.map((bk,i)=>`<div class="bkt"><span>${i}</span>${bk.map(id=>`<button class="chip${id===sid?' sel':''}${old&&!old.has(id)?' nw':''}" onclick="pick('P',${id})">${id}</button>`).join('')||'<i>vazio</i>'}</div>`).join('')}</div>`}
+function card(k,body){const m=M[k],s=snap.s[k],lim=m[1].includes('Rubro')?(2*Math.log2(s.n+1)).toFixed(1):m[1].includes('AVL')?(1.44*Math.log2(s.n+2)).toFixed(1):'';
+ return`<section class="card"><h3>${m[0]}</h3><p class="mut">${m[1]}, chave ${m[2]}</p><div class="facts"><span><b>${s.n}</b> itens</span><span><b>${s.h}</b> ${k==='byId'?'maior cadeia':'altura'}${lim?` (limite ${lim})`:''}</span><span class="${s.ok?'ok':'er'}">${s.ok?'Estrutura válida':'Estrutura inválida'}</span></div>${body}</section>`}
+function detail(){if(!sel)return'<p class="mut">Clique em um nó ou item para ver os dados completos.</p>';
+ if(sel.k==='P'){const p=snap.P.find(x=>x.id===sel.id);if(!p)return'<p class="mut">Este item não existe mais.</p>';const d=snap.D.find(x=>x.id===p.doc);
+  return`<p><b>#${p.id} ${esc(p.name)}</b></p><div class="f">${rb(p.risk)}${sp(p.status)}</div><p class="mut">Chegada: ${fd(p.arrival)}<br>Início: ${fd(p.start)}<br>Médico: ${d?esc(d.name):'—'}</p>`}
+ const d=snap.D.find(x=>x.id===sel.id);if(!d)return'<p class="mut">Este item não existe mais.</p>';
+ return`<p><b>#${d.id} ${esc(d.name)}</b></p><div class="f">${sp(d.status)}</div><p class="mut">Registro: ${esc(d.reg)}<br>Consultas concluídas: ${d.done}<br>Última atribuição: ${d.last||'—'}<br>Último término: ${fd(d.lastEnd)}</p>`}
+function head(){$('conn').innerHTML=paused?'<i class="dot"></i>Pausado: o site continua mudando, mas esta tela está congelada':snap?`<i class="dot g"></i>Conectado ao site principal (último dado às ${hm(snap.ts)})`:'<i class="dot"></i>Aguardando o site principal: abra o index.html e entre com a sua conta'}
+function draw(){head();const s=snap.s,sc=[...document.querySelectorAll('.tree')].map(e=>e.scrollLeft),sid=k=>sel&&sel.k===KD[k]?sel.id:null;
+ const c=snap.P.reduce((a,p)=>(a[p.status]=(a[p.status]||0)+1,a),{}),dd=snap.D.filter(d=>d.status==='Disponível').length,dx=snap.D.filter(d=>d.status==='Em atendimento').length;
+ const tile=(l,v,k)=>`<div class="card" style="--c:var(--${k})"><div class="n">${v}</div>${l}</div>`;
+ $('mm').innerHTML=`<div class="g">${tile('Aguardando',c.Aguardando||0,'wait')}${tile('Em atendimento',c['Em atendimento']||0,'busy')}${tile('Concluídos',c['Concluído']||0,'ok')}${tile('Cancelados',c.Cancelado||0,'mut')}${tile('Médicos disponíveis',dd,'ok')}${tile('Médicos ocupados',dx,'busy')}</div>`
+  +card('byId',hashV(s.byId,sid('byId')))+card('byArr',svg(s.byArr.root,'byArr',sid('byArr')))
+  +card('queue',svg(heapTree(s.queue.a),'queue',sid('queue'))+`<div class="arr">${s.queue.a.map(o=>`<span>${o.id}</span>`).join('')}</div>`)
+  +card('docs',svg(s.docs.root,'docs',sid('docs')))+card('avail',svg(s.avail.root,'avail',sid('avail')));
+ document.querySelectorAll('.tree').forEach((e,i)=>e.scrollLeft=sc[i]||0);
+ $('ml').innerHTML=`<section class="card"><h3>Detalhes</h3>${detail()}</section><section class="card"><h3>Operações em tempo real</h3><ul>${snap.log.map(e=>`<li class="${e.k}"><time>${hm(e.t)}</time>${esc(e.m)}</li>`).join('')||'<li class="mut">Nenhuma operação ainda.</li>'}</ul></section>`}
+function pick(k,id){sel={k,id};if(snap)draw()}
+function recv(s){if(s===raw)return;raw=s;if(paused)return;try{snap=JSON.parse(s)}catch(e){return}draw()}
+function pause(){paused=!paused;$('pz').textContent=paused?'Retomar':'Pausar';if(!paused&&raw){snap=JSON.parse(raw);draw()}else head()}
+
+/* recebe os dados do site principal: canal de mensagens, evento de storage e leitura periódica como reserva */
+try{const bc=new BroadcastChannel(CH);bc.onmessage=e=>{if(e.data!=='hello')recv(e.data)};bc.postMessage('hello')}catch(e){}
+addEventListener('storage',e=>{if(e.key===CH&&e.newValue)recv(e.newValue)});
+const poll=()=>{try{const v=localStorage.getItem(CH);if(v)recv(v)}catch(e){}};poll();setInterval(poll,1000);head();
+</script></body></html>
